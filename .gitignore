@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+
+# secrets and local settings
+.env
+.env.*
+!.env.example
+certs/
+*.pem
+*.key
+
+# generated at run time
+qr-links.html
+*.log
+logs/
+npm-debug.log*
+
+# audio caches / recordings
+*.webm
+*.mp3
+!public/alert.mp3
+
+# test and tool output
+test-results/
+playwright-report/
+coverage/
+.cache/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

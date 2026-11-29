@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Κάμερα · Βοηθός Σπιτιού</title>
+<link rel="manifest" href="/camera.webmanifest">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* iOS Camera app look */
+  :root {
+    --bg: #000; --fill: rgba(118,118,128,.24); --glass: rgba(30,30,30,.55);
+    --label: #fff; --label2: rgba(235,235,245,.6);
+    --green: #30d158; --red: #ff453a; --yellow: #ffd60a; --blue: #0a84ff;
+    --font: -apple-system, "SF Pro Text", "SF Pro Display", Inter, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--label); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+  body { display: flex; flex-direction: column; }
+
+  header { position: absolute; z-index: 4; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px;
+           display: flex; justify-content: space-between; align-items: center; gap: 8px;
+           background: linear-gradient(rgba(0,0,0,.55), transparent); }
+  h1 { font-size: 17px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; font-size: 13px; font-weight: 600;
+          background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--label2); }
+  .pill.ok::before { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .pill.bad::before { background: var(--red); box-shadow: 0 0 6px var(--red); }
+  #installBtn { font: 600 13px var(--font); color: var(--blue); background: var(--glass); border: 0; border-radius: 999px; padding: 6px 11px; }
+
+  .stage { position: relative; flex: 1; overflow: hidden; background: #000; }
+  video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* "LIVE" chip, like the iOS recording indicator */
+  .rec { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 56px); left: 50%; transform: translateX(-50%);
+         display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; letter-spacing: .04em;
+         background: var(--red); padding: 4px 10px; border-radius: 6px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  #overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+
+  .watch { position: absolute; z-index: 3; top: calc(env(safe-area-inset-top) + 88px); left: 50%; transform: translateX(-50%);
+           font-weight: 600; font-size: 13px; padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+           background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+  .scene { position: absolute; z-index: 3; left: 12px; right: 12px; bottom: 12px; padding: 12px 14px; border-radius: 16px; font-size: 15px; line-height: 1.35;
+           background: var(--glass); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: .5px solid rgba(255,255,255,.1); }
+
+  /* Bottom control bar */
+  footer { padding: 14px 18px calc(env(safe-area-inset-bottom) + 18px); display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #000; }
+  .ctl { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--fill); color: #fff; display: grid; place-items: center; cursor: pointer; }
+  .ctl svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .shutter { flex: 1; max-width: 260px; height: 52px; border-radius: 999px; border: 0; background: #fff; color: #000; font: 600 16px var(--font); display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+  .shutter svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #panels { min-width: 52px; justify-content: center; }
+  #panels::before { display: none; }
+
+  /* Start sheet */
+  #start { position: absolute; z-index: 10; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 28px; text-align: center;
+           background: radial-gradient(120% 70% at 50% 30%, #1c1c1e, #000 70%); }
+  #start .icon { width: 84px; height: 84px; border-radius: 22px; background: linear-gradient(160deg, #3a3a3c, #1c1c1e); display: grid; place-items: center; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  #start .icon svg { width: 44px; height: 44px; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #start h2 { margin: 6px 0 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+  #start p { color: var(--label2); max-width: 320px; margin: 0; font-size: 16px; line-height: 1.4; }
+  #startBtn { margin-top: 12px; width: 100%; max-width: 320px; height: 52px; border: 0; border-radius: 14px; background: var(--blue); color: #fff; font: 600 17px var(--font); cursor: pointer; }
+</style>
+</head>
+<body>
+<header>
+  <h1><img src="/icons/favicon-32.png" alt="" style="width:20px;height:20px;border-radius:5px;vertical-align:-4px;margin-right:6px">Κάμερα σπιτιού</h1>
+  <span style="display:flex;gap:6px;align-items:center">
+    <button id="installBtn" hidden>Εγκατάσταση</button>
+    <span id="conn" class="pill bad">Αποσύνδεση</span>
+  </span>
+</header>
+<div class="stage">
+  <video id="video" playsinline muted autoplay></video>
+  <div class="rec" id="rec" hidden><span class="dot"></span>LIVE</div>
+  <canvas id="overlay"></canvas>
+  <div class="watch" id="watchInfo">Ανιχνευτής: φόρτωση…</div>
+  <div class="scene" id="scene" aria-live="polite">Βάλε τα κλειδιά κάπου που τα βλέπει η κάμερα.</div>
+  <div id="start">
+    <div class="icon"><svg viewBox="0 0 24 24"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.8l1.4-2h6.6l1.4 2h1.8A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.8"/></svg></div>
+    <h2>Κάμερα σπιτιού</h2>
+    <p>Στήσε αυτό το κινητό σε σταθερό σημείο, με καλό φως, ώστε να βλέπει το τραπέζι και το πάτωμα μπροστά του (τον δρόμο).</p>
+    <button id="startBtn">Έναρξη κάμερας</button>
+  </div>
+</div>
+<footer>
+  <button class="ctl" id="flip" aria-label="Αλλαγή κάμερας"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/></svg></button>
+  <button class="shutter" id="resetStart"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Νέα αρχή</button>
+  <span id="panels" class="pill">0</span>
+</footer>
+<script type="module">
+import { createCamera } from "/js/camera-core.js";
+// Two-phone mode: this phone is only the camera (+ on-phone detector); the voice is on /panel.
+const $ = (id) => document.getElementById(id);
+const conn = $("conn");
+let ws, wakeLock, keysText = "", lastEvent = "";
+
+function send(obj) { if (ws?.readyState === 1) ws.send(JSON.stringify(obj)); }
+function sendBinary(blob) { if (ws?.readyState === 1 && ws.bufferedAmount < 4e6) ws.send(blob); }
+
+const cam = createCamera({
+  video: $("video"), overlay: $("overlay"), send, sendBinary,
+  onState(s) {
+    $("watchInfo").textContent = s.detector === "ready"
+      ? `👁 ${s.fps.toFixed(1)} fps · ${s.objects} αντικείμενα${s.watching ? " · 🔑 παρακολουθώ" : ""}`
+      : s.detector === "failed" ? "⚠ Ο ανιχνευτής δεν φορτώθηκε (χρειάζεται internet)" : "Ανιχνευτής: φόρτωση…";
+  },
+  onEvent(ev) { if (ev.message) { lastEvent = ev.message; showScene(); } },
+});
+function showScene() { $("scene").textContent = [keysText && "🔑 " + keysText, lastEvent && "🔔 " + lastEvent].filter(Boolean).join("\n") || "Βάλε τα κλειδιά κάπου που τα βλέπει η κάμερα."; }
+$("scene").style.whiteSpace = "pre-line";
+
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { send({ type: "hello", role: "camera" }); conn.textContent = "Συνδεδεμένο"; conn.className = "pill ok"; };
+  ws.onclose = () => { conn.textContent = "Αποσύνδεση"; conn.className = "pill bad"; setTimeout(connect, 1500); };
+  ws.onmessage = (e) => {
+    let msg; try { msg = JSON.parse(e.data); } catch { return; }
+    if (msg.type === "status") {
+      keysText = msg.keys || ""; showScene();
+      $("panels").textContent = "📱 " + msg.panels;
+      if (msg.ai === "off") conn.textContent = "Χωρίς AI";
+      else if (ws.readyState === 1) conn.textContent = "Συνδεδεμένο";
+    }
+    cam.onMessage(msg);
+  };
+}
+
+async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
+$("resetStart").onclick = () => { cam.reset(); send({ type: "reset" }); lastEvent = ""; showScene(); };
+$("startBtn").onclick = async () => {
+  try {
+    await cam.start();
+    $("start").remove();
+    $("rec").hidden = false;
+    keepAwake();
+  } catch (err) {
+    alert("Δεν ήταν δυνατή η πρόσβαση στην κάμερα: " + err.message + "\nΒεβαιώσου ότι η σελίδα ανοίγει με https://");
+  }
+};
+$("flip").onclick = () => cam.flip();
+window.voithos = { cam };
+connect();
+</script>
+<script src="/install.js"></script>
+</body>
+</html>

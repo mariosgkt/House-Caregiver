@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Βοηθός Σπιτιού</title>
+<link rel="manifest" href="/assistant.webmanifest">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/voice.css">
+</head>
+<body class="onephone">
+<button id="installBtn" hidden>Εγκατάσταση</button>
+<button id="resetBtn" aria-label="Νέα αρχή: ξαναθυμήσου τον χώρο">↺ Νέα αρχή</button>
+
+<button id="btn" aria-label="Πάτησε οπουδήποτε για να ξεκινήσει ο βοηθός">
+  <div class="nav">
+    <div class="title"><small><img class="brand" src="/icons/favicon-32.png" alt="">Βοηθός Σπιτιού</small><h1>Βοηθός</h1></div>
+    <span id="cam" class="capsule" role="status"><span class="dot"></span><span id="camText">Κάμερα εκτός</span></span>
+  </div>
+  <div class="camtile" aria-hidden="true">
+    <video id="video" playsinline muted autoplay></video>
+    <canvas id="overlay"></canvas>
+    <div class="empty" id="camEmpty">Η κάμερα ανοίγει με το πρώτο πάτημα</div>
+    <div class="chips"><span class="chip live" id="liveChip" hidden>LIVE</span><span class="chip" id="detChip">Ανιχνευτής: αναμονή</span><span class="chip" id="watchChip" hidden>🔑 κλειδιά</span></div>
+  </div>
+  <div class="stage">
+    <div class="orb">
+      <div class="glow"></div><div class="ring"></div><div class="ring r2"></div>
+      <svg id="icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
+    </div>
+    <div id="label">Πάτησε και ρώτα</div>
+    <div id="words" aria-live="polite"></div>
+    <div id="heard"></div>
+  </div>
+
+  <div class="card" aria-live="assertive">
+    <div class="cap"><i>✦</i><span id="cap">Βοηθός</span></div>
+    <div id="text"></div>
+  </div>
+  <div class="hint">Πάτησε οπουδήποτε στην οθόνη · κράτα πατημένο για τη λέξη «Βοηθέ»</div>
+</button>
+
+<script type="module">
+import { startVoiceUI } from "/js/voice-ui.js";
+import { createCamera } from "/js/camera-core.js";
+// One phone does everything: camera + on-phone detector + voice assistant.
+const $ = (id) => document.getElementById(id);
+let cam = null, detectorSaid = false;
+
+const ui = startVoiceUI({
+  role: "assistant",
+  defaultText: "Πάτησε οπουδήποτε στην οθόνη για να ξεκινήσει ο βοηθός.",
+  onMessage: (msg) => cam?.onMessage(msg),
+  async onFirstTap() {
+    $("btn").setAttribute("aria-label", "Πάτησε οπουδήποτε και ρώτα. Για παράδειγμα: τι υπάρχει μπροστά μου;");
+    ui.setMode("thinking", "Ανοίγω την κάμερα…");
+    try {
+      await cam.start();
+    } catch (err) {
+      const msg = "Δεν ήταν δυνατή η πρόσβαση στην κάμερα. Επίτρεψε την κάμερα στις ρυθμίσεις της σελίδας και ξαναφόρτωσέ την.";
+      ui.setMode("ready", msg);
+      ui.say(msg);
+      console.error(err);
+      return;
+    }
+    $("camEmpty").hidden = true;
+    $("liveChip").hidden = false;
+    try { await navigator.wakeLock?.request("screen"); } catch {}
+    const msg = "Ο βοηθός ξεκίνησε. Πάτησε οπουδήποτε και ρώτα με, για παράδειγμα: τι υπάρχει μπροστά μου, ή πού είναι τα κλειδιά μου.";
+    ui.setMode("speaking", msg);
+    await ui.say(msg);
+    if (ui.mode === "speaking") ui.setMode("ready");
+  },
+});
+
+cam = createCamera({
+  video: $("video"),
+  overlay: $("overlay"),
+  send: ui.send,
+  sendBinary: ui.sendBinary,
+  onState(s) {
+    $("detChip").textContent = s.detector === "ready" ? `Ανιχνευτής · ${s.fps.toFixed(1)} fps · ${s.objects} αντικ.` : s.detector === "failed" ? "Ανιχνευτής: δεν φορτώθηκε" : "Ανιχνευτής: φόρτωση…";
+    $("watchChip").hidden = !s.watching;
+    if (s.detector === "failed" && !detectorSaid) {
+      detectorSaid = true;
+      ui.announce("Ο ανιχνευτής αντικειμένων δεν φορτώθηκε, γιατί χρειάζεται internet. Οι ερωτήσεις λειτουργούν κανονικά.");
+    }
+  },
+});
+window.voithos = { ui, cam };
+
+$("resetBtn").onclick = (e) => {
+  e.stopPropagation();
+  ui.send({ type: "reset" });
+  ui.vibrate(60);
+  ui.say("Νέα αρχή. Σε λίγα δευτερόλεπτα θα θυμάμαι ό,τι βλέπει τώρα η κάμερα.");
+};
+document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible") { try { await navigator.wakeLock?.request("screen"); } catch {} } });
+</script>
+<script src="/install.js"></script>
+</body>
+</html>
